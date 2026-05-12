@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Astro Cafe V3 Strategy Engine</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="bg-slate-950 text-slate-200 font-sans">
+
+<div class="p-6">
+<h1 class="text-3xl font-bold text-cyan-400 mb-6">
+Astro Cafe Portfolio – V3 Strategy Engine
+</h1>
+
+<!-- CAPACITY CONFIG -->
+<div class="bg-slate-900 p-4 rounded-xl mb-6">
+<h2 class="text-cyan-400 mb-2">Operational Capacity</h2>
+<div class="grid grid-cols-4 gap-4">
+
+<div>
+<label>Storage Capacity</label>
+<input id="storageCap" type="number" value="100"
+class="bg-slate-800 p-2 rounded w-full">
+</div>
+
+<div>
+<label>Equipment Capacity</label>
+<input id="equipCap" type="number" value="200"
+class="bg-slate-800 p-2 rounded w-full">
+</div>
+
+<div>
+<label>Promo Sensitivity %</label>
+<input id="promoAdjust" type="number" value="0"
+class="bg-slate-800 p-2 rounded w-full">
+</div>
+
+<div>
+<button onclick="runEngine()"
+class="bg-cyan-500 text-black px-4 py-2 rounded mt-6 w-full">
+Recalculate Engine
+</button>
+</div>
+
+</div>
+</div>
+
+<!-- KPI -->
+<div class="grid grid-cols-4 gap-4 mb-6">
+<div class="bg-slate-800 p-4 rounded-xl">
+<p>Total GV</p>
+<p id="totalGV" class="text-xl font-bold"></p>
+</div>
+<div class="bg-slate-800 p-4 rounded-xl">
+<p>Total CM1</p>
+<p id="totalCM1" class="text-xl font-bold"></p>
+</div>
+<div class="bg-slate-800 p-4 rounded-xl">
+<p>Portfolio Score</p>
+<p id="portfolioScore" class="text-xl font-bold"></p>
+</div>
+<div class="bg-slate-800 p-4 rounded-xl">
+<p>Capacity Status</p>
+<p id="capacityStatus" class="text-xl font-bold"></p>
+</div>
+</div>
+
+<!-- AI AGENT OUTPUT -->
+<div class="bg-slate-900 p-6 rounded-xl">
+<h2 class="text-cyan-400 text-xl mb-4">AI Strategy Agent</h2>
+
+<div class="grid grid-cols-2 gap-6">
+
+<div>
+<h3 class="font-bold">Top Strategic Drivers</h3>
+<ul id="topDrivers"></ul>
+</div>
+
+<div>
+<h3 class="font-bold text-red-400">Elimination Candidates</h3>
+<ul id="bottomDrivers"></ul>
+</div>
+
+</div>
+
+<div class="mt-6">
+<h3 class="font-bold">AI Narrative Insight</h3>
+<p id="aiNarrative" class="text-yellow-400 mt-2"></p>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+// Dummy enriched data
+let skus=[
+{id:"A001", gv:250, promo:20, wastage:5, storage:15, equip:20},
+{id:"A002", gv:150, promo:15, wastage:8, storage:12, equip:15},
+{id:"A003", gv:120, promo:12, wastage:10, storage:18, equip:10},
+{id:"A004", gv:80, promo:8, wastage:12, storage:20, equip:8},
+{id:"A005", gv:200, promo:25, wastage:15, storage:10, equip:25},
+{id:"A006", gv:60, promo:5, wastage:8, storage:14, equip:5},
+{id:"A007", gv:220, promo:18, wastage:6, storage:16, equip:18},
+{id:"A008", gv:90, promo:9, wastage:11, storage:19, equip:9},
+{id:"A009", gv:140, promo:20, wastage:9, storage:13, equip:12},
+{id:"A010", gv:70, promo:6, wastage:7, storage:11, equip:6}
+];
+
+function cm1(s){ return s.gv - s.promo - s.wastage; }
+
+function efficiencyScore(s,totalGV){
+let cm1pct=cm1(s)/s.gv;
+let gvshare=s.gv/totalGV;
+let storageEff=1-(s.storage/100);
+let equipEff=1-(s.equip/200);
+
+return (0.4*cm1pct)+(0.25*gvshare)+(0.2*storageEff)+(0.15*equipEff);
+}
+
+function runEngine(){
+
+let storageCap=parseInt(document.getElementById("storageCap").value);
+let equipCap=parseInt(document.getElementById("equipCap").value);
+let promoAdjust=parseInt(document.getElementById("promoAdjust").value);
+
+skus.forEach(s=>{ s.promo = s.promo*(1+promoAdjust/100); });
+
+let totalGV=skus.reduce((a,b)=>a+b.gv,0);
+let totalCM1=skus.reduce((a,b)=>a+cm1(b),0);
+let totalStorage=skus.reduce((a,b)=>a+b.storage,0);
+let totalEquip=skus.reduce((a,b)=>a+b.equip,0);
+
+let scores=skus.map(s=>({id:s.id,score:efficiencyScore(s,totalGV)}));
+
+scores.sort((a,b)=>b.score-a.score);
+
+let top=scores.slice(0,5);
+let bottom=scores.slice(-5);
+
+document.getElementById("totalGV").innerText=totalGV.toFixed(0);
+document.getElementById("totalCM1").innerText=totalCM1.toFixed(0);
+document.getElementById("portfolioScore").innerText=
+(scores.reduce((a,b)=>a+b.score,0)/scores.length).toFixed(3);
+
+document.getElementById("capacityStatus").innerText=
+(totalStorage>storageCap||totalEquip>equipCap)?
+"OVERLOAD ⚠":"Healthy ✅";
+
+document.getElementById("topDrivers").innerHTML=
+top.map(t=>`<li>${t.id} – Score ${t.score.toFixed(3)}</li>`).join("");
+
+document.getElementById("bottomDrivers").innerHTML=
+bottom.map(t=>`<li>${t.id} – Score ${t.score.toFixed(3)}</li>`).join("");
+
+document.getElementById("aiNarrative").innerText=
+(totalStorage>storageCap)?
+"Portfolio overloaded by storage-heavy low performers. Eliminate bottom SKUs before adding new NPD."
+:
+"Portfolio balanced. Consider scaling top drivers and reducing promo dependency.";
+}
+
+runEngine();
+
+</script>
+
+</body>
+</html>
